@@ -1,0 +1,3 @@
+include .env.example
+recursive-include labs *.md *.json
+recursive-include tests *.py

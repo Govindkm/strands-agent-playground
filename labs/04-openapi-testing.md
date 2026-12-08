@@ -1,4 +1,4 @@
-# 05 - From OpenAPI to an API-testing agent
+# 04 - From OpenAPI to an API-testing agent
 
 **Status: guided exercise, not a bundled application or complete API executor.**
 Prerequisites: lab 02, HTTP basics, JSON, schema validation, and offline testing.

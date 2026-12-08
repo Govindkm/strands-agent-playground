@@ -4,7 +4,7 @@ A hands-on Python learning path for QA and development teams using the
 [Strands Agents SDK](https://strandsagents.com/).
 
 Start with a **runnable console chatbot**, then build your own tools through
-guided exercises. The file manager, diff reviewer, and API tester are **learning
+guided exercises. The diff reviewer, file manager, and API tester are **learning
 labs, not finished applications**.
 
 ## Quick start
@@ -137,10 +137,9 @@ you reach the tool labs; not every model/provider combination supports it.
 | Stage | Status | What you learn |
 | --- | --- | --- |
 | [01: Console chatbot](labs/01-console-chatbot.md) | Runnable app + tasks | Prompts, conversational context, switching providers |
-| [02: Custom QA tool](labs/02-custom-qa-tool.md) | Guided exercise | `@tool`, typed inputs, deterministic results, unit tests |
-| [03: File manager](labs/03-file-manager.md) | Guided exercise | Workspace boundaries, read-only tools, approval-controlled changes |
-| [04: Diff review](labs/04-diff-review.md) | Guided exercise | Git evidence, risk summaries, optional Windows WinMerge |
-| [05: OpenAPI testing](labs/05-openapi-testing.md) | Guided exercise | Spec-driven test planning, allowlisted execution, reproducible reports |
+| [02: Diff review](labs/02-diff-review.md) | Guided exercise | `@tool` basics, deterministic QA-tool warm-up, Git evidence, file/folder comparison with `filecmp`/`difflib`/`hashlib`, risk summaries, optional Windows WinMerge |
+| [03: File manager](labs/03-file-manager.md) | Guided exercise | Skill files, controlled command-line tools, approved file changes, recovery, and file history |
+| [04: OpenAPI testing](labs/04-openapi-testing.md) | Guided exercise | Spec-driven test planning, allowlisted execution, reproducible reports |
 
 The guided labs contain **partial snippets**, not extra entry points. Implement
 the stated missing pieces and acceptance checks yourself. Use the chatbot's

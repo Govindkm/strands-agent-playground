@@ -56,4 +56,4 @@ Draft a stronger QA system prompt and compare results on the same synthetic
 requirements. Record unsupported assumptions and hallucinated details, not just
 which answer sounds better. Do not add tools yet.
 
-Next: [your first custom QA tool](02-custom-qa-tool.md).
+Next: [your first tools: Git-backed diff review](02-diff-review.md).

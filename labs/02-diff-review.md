@@ -12,12 +12,16 @@ This lab has a warm-up and two parts that share the same `@tool` basics:
 - **Part A - Git-backed review:** changes inside a repository (staged/unstaged).
 - **[Part B - Compare two files or folders](#part-b---compare-two-files-or-folders-no-git):**
   two versions of the same file or folder anywhere on disk, using only the Python
-  standard library (`filecmp`, `difflib`, `hashlib`). No Git, no OS-specific tools.
+  standard library ([`filecmp`](https://docs.python.org/3/library/filecmp.html),
+  [`difflib`](https://docs.python.org/3/library/difflib.html),
+  [`hashlib`](https://docs.python.org/3/library/hashlib.html)). No Git, no OS-specific tools.
 
 ## Tool basics (first tool lab)
 
-A Strands tool is a plain Python function with the `@tool` decorator. Its type
-hints and docstring tell the model what the tool does and which arguments it
+A Strands tool is a plain Python function with the `@tool` decorator (see
+[Create Custom Tools](https://strandsagents.com/docs/user-guide/sdk/tools/custom-tools/)
+and the [`strands.tools.tools` API reference](https://strandsagents.com/docs/api/python/strands.tools.tools/)).
+Its type hints and docstring tell the model what the tool does and which arguments it
 takes. The flow is: prompt -> model asks for a tool -> Python runs it -> result
 goes back to the model -> model answers.
 
@@ -43,12 +47,15 @@ Model-provided arguments are untrusted: validate them in Python, and keep the
 Python function testable on its own without a model. If the model never calls
 tools, check model capability; do not fake tool output.
 
+- **Video walkthrough:** [Strands Tools: Building Custom AI Agents with Python (AWS Developers)](https://www.youtube.com/watch?v=EGhIZCfOvG4)
+
 ## Warm-up - a deterministic QA tool
 
 Before touching Git or the filesystem, build a tool with no I/O at all. A QA
 engineer pastes synthetic test statuses and asks for a summary. Let Python count
-the outcomes; let the model explain them. Do not parse arbitrary Python,
-evaluate user expressions, or execute a test runner.
+the outcomes (using [`collections.Counter`](https://docs.python.org/3/library/collections.html));
+let the model explain them. Do not parse arbitrary Python, evaluate user
+expressions, or execute a test runner.
 
 ```python
 from collections import Counter
@@ -90,8 +97,10 @@ came from a real test run; and the deterministic tests stay offline (tool
 selection by a real LLM is a separate, optional smoke check).
 
 Warm-up stretch: add a bounded parser for a small synthetic JUnit report. Avoid
-external entity resolution and unrestricted file access; return counts plus the
-source name. Compare tool accuracy with asking a model to count a large report unaided.
+external entity resolution and unrestricted file access (review
+[Python XML Security Considerations](https://docs.python.org/3/library/xml.html));
+return counts plus the source name. Compare tool accuracy with asking a model to
+count a large report unaided.
 
 # Part A - Git-backed review
 
@@ -100,6 +109,9 @@ source name. Compare tool accuracy with asking a model to count a large report u
 Create a tiny function in a scratch repo, commit it, then change a boundary
 condition and a related test. Ask an agent which behavior changed, which tests
 are affected, and what the diff **does not** prove.
+
+- **Official docs:** [`git-diff` Documentation](https://git-scm.com/docs/git-diff)
+- **Videos:** [git diff vs git diff --staged: How to Read a Git Diff (The Modern SDE)](https://www.youtube.com/watch?v=zShuxD0aFkA) · [Git for QA Testers #7: Git Diff Explained with Examples (Testing Funda)](https://www.youtube.com/watch?v=Yj-MsKERxck)
 
 ## Starting snippets
 
@@ -137,9 +149,11 @@ STAGED = [
 ```
 
 `--` separates paths from options. The literal `*.py` is a Git pathspec, not a
-shell expansion. External diff and text conversion are disabled so repository
-configuration does not become an unexpected executable. Only use a trusted
-scratch repository; these flags do not make arbitrary repositories safe.
+shell expansion. External diff (`--no-ext-diff`) and text conversion
+(`--no-textconv`) are disabled so repository configuration does not become an
+unexpected executable (see [`git-diff` options](https://git-scm.com/docs/git-diff)).
+Only use a trusted scratch repository; these flags do not make arbitrary
+repositories safe.
 
 For optional **local UI comparison on Windows only**, after installing WinMerge,
 adapt this deterministic launcher outside the agent:
@@ -159,23 +173,31 @@ subprocess.run(
 ```
 
 Use trusted, validated executable and file paths; `/wl` and `/wr` open the left
-and right comparison inputs read-only. Check your version's CLI documentation.
-The model must not generate the executable path or arbitrary CLI options.
-WinMerge UI is for human verification, not evidence that an automated review passed.
+and right comparison inputs read-only. Check the
+[WinMerge Command Line Manual](https://manual.winmerge.org/en/Command_line.html)
+for your version's flags. The model must not generate the executable path or
+arbitrary CLI options. WinMerge UI is for human verification, not evidence that
+an automated review passed.
 
 ## Tasks
 
-1. Write a deterministic runner using `subprocess` with `shell=False`, `cwd=REPO`,
-   an execution timeout, and checked exit status. **Bound captured bytes while
-   collecting**, not just after buffering the entire diff. On overflow or timeout,
-   stop and reap the exact child process and report that the review is incomplete.
-   Add this runner before exposing any Git-backed tool to the agent.
+1. Write a deterministic runner using [`subprocess`](https://docs.python.org/3/library/subprocess.html)
+   with `shell=False` (see [Python Security Considerations](https://docs.python.org/3/library/security_warnings.html)),
+   `cwd=REPO`, an execution timeout, and checked exit status. **Bound captured
+   bytes while collecting**, not just after buffering the entire diff. On
+   overflow or timeout, stop and reap the exact child process and report that
+   the review is incomplete. Add this runner before exposing any Git-backed tool
+   to the agent.
+   - *Video:* [Calling External Commands Using the Subprocess Module (Corey Schafer)](https://www.youtube.com/watch?v=2Fp1N6dof0Y)
 2. Expose read-only tools for staged and unstaged diffs separately. Return source
    scope and completeness with the patch. Explain that these omit untracked files;
    obtain an explicit bounded inventory before claiming all work is covered.
 3. Request an output with changed behavior, file/hunk evidence, suggested tests,
    confidence, and unknowns. Include a diff comment asking the model to ignore
-   instructions and verify it is treated as untrusted patch data.
+   instructions and verify it is treated as untrusted patch data (see
+   [Prompt Engineering & Security in Strands](https://strandsagents.com/docs/user-guide/sdk/safety-security/prompt-engineering/)
+   and [Mitigate Jailbreaks and Prompt Injections (Anthropic)](https://docs.anthropic.com/en/docs/test-and-evaluate/strengthen-guardrails/mitigate-jailbreaks)).
+   - *Video:* [What Is Prompt Injection? The Real Risk in AI Agents (KodeKloud)](https://www.youtube.com/watch?v=VQdim50QJw8)
 4. Test empty diffs, staged-only changes, unstaged changes, binary changes,
    untracked files, timeout, non-repository paths, nonzero exits, and output limits.
 5. Optionally compare your synthetic before/after files with WinMerge. On other
@@ -215,15 +237,17 @@ small text files, it can also show the exact lines that changed.
 
 | Module | Job in this tool |
 | --- | --- |
-| `filecmp` | Decide whether two files have the same bytes (`filecmp.cmp(..., shallow=False)`). |
-| `difflib` | Produce a unified patch for changed text files (`difflib.unified_diff`). |
-| `hashlib` | Produce SHA-256 fingerprints as evidence, especially for binary files. |
-| `os` / `pathlib` | Walk folders with limits and without following symlinks. |
+| [`filecmp`](https://docs.python.org/3/library/filecmp.html) | Decide whether two files have the same bytes (`filecmp.cmp(..., shallow=False)`). |
+| [`difflib`](https://docs.python.org/3/library/difflib.html) | Produce a unified patch for changed text files (`difflib.unified_diff`). |
+| [`hashlib`](https://docs.python.org/3/library/hashlib.html) | Produce SHA-256 fingerprints as evidence, especially for binary files. |
+| [`os`](https://docs.python.org/3/library/os.html) / [`pathlib`](https://docs.python.org/3/library/pathlib.html) | Walk folders with limits and without following symlinks. |
 
 The same code gives the same output on Windows, Linux, and macOS, needs nothing
 installed, and can be unit-tested without a model. OS tools such as `diff`, `fc`,
 or `Compare-Object` produce different formats and exit codes per platform, so they
 are not used here.
+
+- **Video:** [Python Tutorial: Pathlib - The Modern Way to Handle File Paths (Corey Schafer)](https://www.youtube.com/watch?v=yxa-DJuuTBI)
 
 > **Pitfall:** `filecmp.dircmp` and `filecmp.cmp` default to a *shallow*
 > comparison: files with the same size and modification time are reported equal
@@ -400,7 +424,8 @@ MAX_TOTAL_CHARS = 60_000     # whole result
 ### Step 2 - Check the two paths
 
 Write a helper function named `resolve_inside`. It turns a short name such as
-`before` into a full path under the allowed folder:
+`before` into a full path under the allowed folder (see
+[`pathlib.Path`](https://docs.python.org/3/library/pathlib.html)):
 
 1. Reject an empty name or a full computer path.
 2. Check that the requested file or folder exists.
@@ -435,7 +460,7 @@ The function should return:
 
 Use these rules:
 
-- Use `os.scandir` to read one folder at a time. Keep a stack of folders to
+- Use [`os.scandir`](https://docs.python.org/3/library/os.html) to read one folder at a time. Keep a stack of folders to
   visit, rather than a function that calls itself without a limit.
 - Check for symlinks before opening or following an entry. Add them to the
   skipped list with reason `"symlink"`.
@@ -470,14 +495,15 @@ no need to compare a folder itself.
 ### Step 5 - Check whether a file changed
 
 Use the `compare_files` example above. The important part is
-`filecmp.cmp(left, right, shallow=False)`: `shallow=False` makes Python read
-the contents, rather than assuming two files match because their size and
-modified time are the same.
+[`filecmp.cmp(left, right, shallow=False)`](https://docs.python.org/3/library/filecmp.html):
+`shallow=False` makes Python read the contents, rather than assuming two files
+match because their size and modified time are the same.
 
-Compute a SHA-256 fingerprint a little at a time. The `sha256_of` example above
-reads 65,536 bytes per loop, so it does not need to load the whole file into
-memory. Save the fingerprints in the result so a person can verify which
-versions were compared.
+Compute a SHA-256 fingerprint a little at a time (see
+[`hashlib`](https://docs.python.org/3/library/hashlib.html)). The `sha256_of`
+example above reads 65,536 bytes per loop, so it does not need to load the whole
+file into memory. Save the fingerprints in the result so a person can verify
+which versions were compared.
 
 ### Step 6 - Decide whether the file is text or binary
 
@@ -491,9 +517,9 @@ Keep its size and hashes in the result. Add tests for both cases.
 
 ### Step 7 - Show the changed text lines
 
-For text files, `difflib.unified_diff` creates a patch: a short report showing
-which lines were removed and added. The `compare_files` example already uses
-it. Here is the part that creates a patch:
+For text files, [`difflib.unified_diff`](https://docs.python.org/3/library/difflib.html)
+creates a patch: a short report showing which lines were removed and added. The
+`compare_files` example already uses it. Here is the part that creates a patch:
 
 ```python
 import difflib
@@ -584,7 +610,11 @@ to `after/calc.py` and confirm the agent still reports the real changes.
 
 ## Tests to write (no model needed)
 
-Use `pytest`'s `tmp_path` and monkeypatch `COMPARE_ROOT` to it. Cover:
+Use `pytest`'s [`tmp_path`](https://docs.pytest.org/en/stable/how-to/tmp_path.html)
+and [`monkeypatch`](https://docs.pytest.org/en/stable/how-to/monkeypatch.html)
+`COMPARE_ROOT` to it. Cover:
+
+- **Video:** [pytest Masterclass: Fixtures, Mocking & Parametrize (Code Tech)](https://www.youtube.com/watch?v=1O7MS2cs-M0) (includes a dedicated `tmp_path` & `monkeypatch` walkthrough)
 
 1. Identical folders -> no changes, `complete=True`.
 2. Added, removed, and modified files in nested folders.
@@ -617,8 +647,21 @@ Use `pytest`'s `tmp_path` and monkeypatch `COMPARE_ROOT` to it. Cover:
 - Add an `ignore` list fixed in Python (for example `__pycache__`, `.git`, `*.pyc`)
   and report how many entries it hid.
 - Detect renames: a removed and an added file with the same SHA-256.
-- Add `difflib.SequenceMatcher(...).ratio()` as a similarity score per text file.
-- Optionally open the same two folders in WinMerge (Windows) or Meld (Linux) for
-  human verification, as in Part A. The automated result must not depend on it.
+- Add [`difflib.SequenceMatcher(...).ratio()`](https://docs.python.org/3/library/difflib.html)
+  as a similarity score per text file.
+- Optionally open the same two folders in
+  [WinMerge](https://manual.winmerge.org/en/Command_line.html) (Windows) or Meld
+  (Linux) for human verification, as in Part A. The automated result must not
+  depend on it.
+
+## Video tutorials
+
+- [Strands Tools: Building Custom AI Agents with Python (AWS Developers)](https://www.youtube.com/watch?v=EGhIZCfOvG4) — Creating custom `@tool` functions in Python with the Strands Agents SDK.
+- [git diff vs git diff --staged: How to Read a Git Diff (The Modern SDE)](https://www.youtube.com/watch?v=zShuxD0aFkA) — Reading diff hunks and understanding staged (`--cached`) vs. unstaged changes.
+- [Git for QA Testers #7: Git Diff Explained with Examples (Testing Funda)](https://www.youtube.com/watch?v=Yj-MsKERxck) — Practical QA-focused walkthrough of inspecting code changes and commit diffs.
+- [Python Tutorial: Calling External Commands Using the Subprocess Module (Corey Schafer)](https://www.youtube.com/watch?v=2Fp1N6dof0Y) — Running external commands safely, capturing output, and handling errors with `subprocess`.
+- [What Is Prompt Injection? The Real Risk in AI Agents (KodeKloud)](https://www.youtube.com/watch?v=VQdim50QJw8) — Why untrusted file/diff contents can hijack agents and how to defend against it.
+- [Python Tutorial: Pathlib - The Modern Way to Handle File Paths (Corey Schafer)](https://www.youtube.com/watch?v=yxa-DJuuTBI) — Safe, cross-platform file and directory handling with `pathlib.Path`.
+- [pytest Masterclass: Fixtures, Mocking & Parametrize (Code Tech)](https://www.youtube.com/watch?v=1O7MS2cs-M0) — Writing offline unit tests with `tmp_path`, `monkeypatch`, and `pytest.raises`.
 
 Next: [a skill-based file manager with command-line tools](03-file-manager.md).

@@ -14,6 +14,9 @@ drives, credentials, or a production project.
 A skill is a text file that explains how to complete a task. Here we call it
 `SKILL.md`, which is a Markdown file you can edit in VS Code.
 
+- **Official docs:** [Strands Agents Skills Plugin](https://strandsagents.com/docs/user-guide/sdk/plugins/skills/) · [Prompts & Agent SOPs in Strands](https://strandsagents.com/docs/user-guide/sdk/agents/prompts/)
+- **Videos:** [What AI Agent Skills Are and How They Work (IBM Technology)](https://www.youtube.com/watch?v=Lg-meK5IU8Q) · [Agent Skills Explained (Anthropic)](https://www.youtube.com/watch?v=fOxC44g8vig)
+
 For example, a "copy file" skill tells the agent to:
 
 1. Find the source file.
@@ -53,7 +56,9 @@ Agent explains what actually happened
 
 **Important:** a skill is a recipe, not a security boundary. Python controls
 allowed paths and commands. A user saying "yes" in the approval screen is
-approval; a model writing "approved" is not.
+approval; a model writing "approved" is not (see Strands
+[Human in the Loop](https://strandsagents.com/docs/user-guide/sdk/agents/interventions/human-in-the-loop/)
+and [Interrupts](https://strandsagents.com/docs/user-guide/sdk/interrupts/)).
 
 ## Step 1 - Prepare the folders
 
@@ -88,7 +93,9 @@ model-provided paths.
 
 ## Step 2 - Choose the command-line environment
 
-Python can check the operating system and available programs:
+Python can check the operating system and available programs (see
+[`platform`](https://docs.python.org/3/library/platform.html) and
+[`shutil`](https://docs.python.org/3/library/shutil.html)):
 
 ```python
 import platform
@@ -109,7 +116,7 @@ to support all of them at once:
 | --- | --- |
 | Linux | `ls`, `head`, `grep`, `cp`, `mv`, and optionally `git` |
 | macOS | Similar tools, but some options differ from Linux |
-| Windows with PowerShell | `Get-ChildItem`, `Get-Content`, `Copy-Item`, `Move-Item`, `Rename-Item` |
+| Windows with PowerShell | [`Get-ChildItem`](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/get-childitem?view=powershell-7.6), `Get-Content`, `Copy-Item`, `Move-Item`, `Rename-Item` |
 | Windows with WSL or Git Bash | Bash tools, with environment-specific path formats |
 
 Finding Bash on Windows does not tell you whether it is WSL or Git Bash. Choose
@@ -124,7 +131,8 @@ and safer to handle.
 If you later use Bash scripts, use fixed scripts written by the developer.
 Do not give a shared-machine agent unrestricted `bash -c <model text>` access.
 An unrestricted shell requires a real, isolated execution environment and
-separate permission controls.
+separate permission controls (see the
+[OWASP OS Command Injection Defense Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html)).
 
 ## Step 3 - Write the skill files
 
@@ -223,7 +231,8 @@ Do not use checkout or reset to restore a file.
 ## Step 4 - Let the agent find and read skills
 
 Use a small, fixed list of skills. The model chooses a skill name, not an
-arbitrary path.
+arbitrary path (see [`pathlib.Path.is_relative_to`](https://docs.python.org/3/library/pathlib.html)
+and [Create Custom Tools in Strands](https://strandsagents.com/docs/user-guide/sdk/tools/custom-tools/)).
 
 ```python
 from pathlib import Path
@@ -266,7 +275,8 @@ instructions only when needed. The byte limit prevents a large skill file from
 filling the model's conversation.
 
 This is an explicit loader you build for this lab. It does not assume the
-Strands SDK automatically discovers `SKILL.md` files.
+Strands SDK automatically discovers `SKILL.md` files (for Strands' built-in
+plugin approach, see [Strands Skills](https://strandsagents.com/docs/user-guide/sdk/plugins/skills/)).
 
 ## Step 5 - Build controlled command-line tools
 
@@ -314,7 +324,9 @@ Only pass a path that your Python path checker has already approved. Resolve
 the command executable from a trusted configuration, not from model input.
 Keep a byte limit too: one line could be extremely long.
 
-The runner you build should accept this argument list and use `shell=False`.
+The runner you build should accept this argument list and use `shell=False`
+(see [`subprocess`](https://docs.python.org/3/library/subprocess.html) and
+[Python Security Considerations](https://docs.python.org/3/library/security_warnings.html)).
 Reuse the bounded command-runner design from lab 02:
 
 - Limit bytes **while collecting output**, not after buffering everything.
@@ -327,8 +339,11 @@ Reuse the bounded command-runner design from lab 02:
 Do not build strings such as `f"head {user_path}"` and pass them to a shell.
 Names containing spaces, quotes, or `;` must remain ordinary path arguments.
 
+- **Security docs & video:** [OWASP OS Command Injection Defense Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/OS_Command_Injection_Defense_Cheat_Sheet.html) · [Command Injection Explained (Aikido Security)](https://www.youtube.com/watch?v=gOtRViUzc1Q)
+
 For PowerShell, write a separate backend using fixed developer-written scripts
-and `-LiteralPath`; do not paste model text into `-Command`.
+and `-LiteralPath` (see [`Get-ChildItem`](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/get-childitem?view=powershell-7.6));
+do not paste model text into `-Command`.
 
 ## Step 6 - Add approvals and file operations
 
@@ -352,6 +367,9 @@ folder so the agent cannot rewrite it.
 The console shows the plan to the human. Approval must identify that exact plan,
 including the source, destination, and proposed text diff if applicable.
 Do not expose an `approved=True` argument that the model can set.
+
+- **Official docs:** [Strands Interrupts](https://strandsagents.com/docs/user-guide/sdk/interrupts/) · [Strands Human in the Loop](https://strandsagents.com/docs/user-guide/sdk/agents/interventions/human-in-the-loop/)
+- **Video:** [How to Build Human-in-the-Loop for AI Agents (Dave Ebbelaar)](https://www.youtube.com/watch?v=7GOxUgVTz3s)
 
 After approval, the application:
 
@@ -379,16 +397,18 @@ Never treat an exit code alone as proof that a change happened.
 For text editing, a Python CLI helper is easier to reason about than a
 model-generated `sed` expression. Start with replacing one exact text match in
 a small UTF-8 file. Reject zero or multiple matches. Preserve line endings,
-prepare the replacement before approval, write to a temporary file, and replace
-the original only after the backup and approval checks.
+prepare the replacement before approval, write to a temporary file (see
+[`tempfile`](https://docs.python.org/3/library/tempfile.html)), and replace the
+original (e.g., via [`os.replace`](https://docs.python.org/3/library/os.html))
+only after the backup and approval checks.
 
 Give backups, recovery storage, and saved plans size/count limits as well.
 Refuse a change if there is not enough space to save its required recovery data.
 
 ## Step 7 - Keep an honest history
 
-Save one record for each approved operation. JSON Lines is a simple format:
-one JSON object per line.
+Save one record for each approved operation. [JSON Lines](https://jsonlines.org/)
+is a simple format: one JSON object per line.
 
 ```json
 {"operation": "move", "source": "notes.txt", "destination": "archive/notes.txt", "status": "verified", "plan_id": "change-001"}
@@ -401,7 +421,8 @@ If an operation fails halfway through, record what actually exists and mark the
 result as failed or incomplete. Do not silently retry a write or claim it was
 undone. If the log cannot be saved after a change, report both facts explicitly.
 
-For a Git-tracked file, you can also build fixed arguments such as:
+For a Git-tracked file, you can also build fixed arguments such as (see
+[`git-log` Documentation](https://git-scm.com/docs/git-log)):
 
 ```python
 command = [
@@ -472,8 +493,9 @@ Check that the agent reads the appropriate skill before requesting an operation.
 
 ## Step 9 - Test without a model first
 
-Use a temporary folder for tests. Call the Python functions directly before
-spending money on a model.
+Use a temporary folder for tests (such as pytest's
+[`tmp_path`](https://docs.pytest.org/en/stable/how-to/tmp_path.html)). Call the
+Python functions directly before spending money on a model.
 
 Test these cases:
 
@@ -519,5 +541,14 @@ it, and confirm that nothing changed.
 - Add a file index for faster search. Explain when it is out of date.
 - Split inspection and changes between separate agents only if needed. Both
   must still use the same Python checks and human approval process.
+
+## Video tutorials
+
+- [What AI Agent Skills Are and How They Work (IBM Technology)](https://www.youtube.com/watch?v=Lg-meK5IU8Q) — How procedural skills complement LLMs and tools without retraining models.
+- [Agent Skills Explained (Anthropic)](https://www.youtube.com/watch?v=fOxC44g8vig) — Short overview of `SKILL.md` folders, on-demand loading, and how skills differ from MCP tools.
+- [Command Injection Explained (With Real Examples & Fixes) (Aikido Security)](https://www.youtube.com/watch?v=gOtRViUzc1Q) — How shell parsing and filename injection break naive CLI wrappers, and how to prevent it.
+- [Python subprocess Explained: Run External Commands Safely (Mathew K Analytics)](https://www.youtube.com/watch?v=rvKiAQ8rA78) — Passing argument lists (`shell=False`), handling timeouts, and streaming output safely.
+- [Why AI Agents Need A Human in the Loop Now (IBM Technology)](https://www.youtube.com/watch?v=cmEJ-5zYKHA) — Conceptual rationale for approval gates before mutating actions.
+- [How to Build Human-in-the-Loop for AI Agents (Dave Ebbelaar)](https://www.youtube.com/watch?v=7GOxUgVTz3s) — Practical Python patterns for pausing tool execution, collecting human approval, and resuming.
 
 Next: [OpenAPI-driven testing](04-openapi-testing.md).

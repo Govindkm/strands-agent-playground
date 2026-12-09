@@ -16,6 +16,12 @@ def fake_agent():
     reply.__str__.return_value = "Suggested test"
     reply.stop_reason = "end_turn"
     agent.return_value = reply
+
+    def respond(_):
+        chatbot.stream_callback(data="Suggested test")
+        return reply
+
+    agent.side_effect = respond
     return agent
 
 
@@ -51,7 +57,7 @@ def test_turns_reuse_agent_and_print_each_response_once(monkeypatch, capsys):
     assert chatbot.main() == 0
     constructor.assert_called_once()
     assert constructor.call_args.kwargs["tools"] == []
-    assert constructor.call_args.kwargs["callback_handler"] is None
+    assert constructor.call_args.kwargs["callback_handler"] is chatbot.stream_callback
     assert [call.args[0] for call in agent.call_args_list] == ["first question", "follow-up"]
     assert capsys.readouterr().out.count("Assistant> Suggested test") == 2
 
@@ -123,6 +129,25 @@ def test_incomplete_response_is_labeled(monkeypatch, capsys):
     assert "may be incomplete" in capsys.readouterr().out
 
 
+def test_stream_callback_ignores_non_text_events(capsys):
+    chatbot.stream_callback(complete=True)
+    assert capsys.readouterr().out == ""
+
+
+def test_stream_ends_line_if_request_fails(monkeypatch, capsys):
+    agent = fake_agent()
+
+    def fail_after_chunk(_):
+        chatbot.stream_callback(data="Partial")
+        raise ConnectionError("failed")
+
+    agent.side_effect = fail_after_chunk
+    set_inputs(monkeypatch, ["hello"])
+    with pytest.raises(ConnectionError):
+        chatbot.chat(agent)
+    assert capsys.readouterr().out.endswith("Assistant> Partial\n")
+
+
 def test_unexpected_programming_error_is_not_hidden(monkeypatch):
     agent, _ = prepare_main(monkeypatch)
     agent.side_effect = TypeError("synthetic bug")
@@ -132,9 +157,23 @@ def test_unexpected_programming_error_is_not_hidden(monkeypatch):
 
 
 def test_real_strands_agent_with_offline_stream(monkeypatch, capsys):
+    import builtins
+
+    original_print = builtins.print
+    printed = []
+
+    def record_print(*args, **kwargs):
+        printed.append((args, kwargs))
+        original_print(*args, **kwargs)
+
+    monkeypatch.setattr(builtins, "print", record_print)
+
     async def stream(*args, **kwargs):
+        previous_chunks = printed.count((("Offline ",), {"end": "", "flush": True}))
         yield {"messageStart": {"role": "assistant"}}
-        yield {"contentBlockDelta": {"delta": {"text": "Offline answer"}, "contentBlockIndex": 0}}
+        yield {"contentBlockDelta": {"delta": {"text": "Offline "}, "contentBlockIndex": 0}}
+        assert printed.count((("Offline ",), {"end": "", "flush": True})) == previous_chunks + 1
+        yield {"contentBlockDelta": {"delta": {"text": "answer"}, "contentBlockIndex": 0}}
         yield {"contentBlockStop": {"contentBlockIndex": 0}}
         yield {"messageStop": {"stopReason": "end_turn"}}
         yield {
@@ -147,7 +186,12 @@ def test_real_strands_agent_with_offline_stream(monkeypatch, capsys):
     model = Mock(spec=Model)
     model.get_config.return_value = {"model_id": "offline-model"}
     model.stream = stream
-    agent = Agent(model=model, tools=[], callback_handler=None, system_prompt=chatbot.SYSTEM_PROMPT)
+    agent = Agent(
+        model=model,
+        tools=[],
+        callback_handler=chatbot.stream_callback,
+        system_prompt=chatbot.SYSTEM_PROMPT,
+    )
     set_inputs(monkeypatch, ["hello", "follow-up", "/clear", "/exit"])
     chatbot.chat(agent)
     assert agent.messages == []

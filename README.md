@@ -122,8 +122,10 @@ You> /exit
 
 `/help` lists commands. `/clear` removes local message history; one agent otherwise
 handles all turns in the process. `/exit`, EOF, and Ctrl+C stop the app. There is
-no conversation persistence. Long conversations can be shortened by the SDK's
-context management; `/clear` is a deliberate fresh start.
+no conversation persistence. Responses stream as text chunks arrive; the delay to
+the first chunk and the chunk size depend on the model and provider. Long
+conversations can be shortened by the SDK's context management; `/clear` is a
+deliberate fresh start.
 
 This chatbot has **no tools**. It cannot inspect your files, run tests, or call
 your APIs. It produces suggestions, not verified test results. A response with

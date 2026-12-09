@@ -17,21 +17,24 @@ The central pattern, excerpted from the runnable app:
 
 ```python
 from strands import Agent
+from strands_playground.chatbot import stream_callback
 from strands_playground.config import create_model, load_settings
 
 agent = Agent(
     model=create_model(load_settings()),
     system_prompt="Help QA engineers draft test ideas. Do not claim to execute tests.",
     tools=[],
-    callback_handler=None,
+    callback_handler=stream_callback,
 )
+print("Assistant> ", end="", flush=True)
 result = agent("Suggest boundary tests for a quantity between 1 and 99.")
-print(result)
+print()
 ```
 
-`callback_handler=None` disables automatic streaming output (see [Callback Handlers](https://strandsagents.com/docs/user-guide/sdk/streaming/callback-handlers/)
+The callback prints and flushes each text chunk as it arrives (see [Callback Handlers](https://strandsagents.com/docs/user-guide/sdk/streaming/callback-handlers/)
 and the [`strands.handlers.callback_handler` API reference](https://strandsagents.com/docs/api/python/strands.handlers.callback_handler/)),
-so the app prints the final result exactly once. Reusing the agent retains
+so the app does not print the final result again. The `result` still provides
+the stop status. Reusing the agent retains
 message context in RAM (see [State Management](https://strandsagents.com/docs/user-guide/sdk/agents/state/)
 and [Conversation Management](https://strandsagents.com/docs/user-guide/sdk/agents/conversation-management/)).
 An agent loop becomes more useful when tools are added, but this example has none.

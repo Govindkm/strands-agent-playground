@@ -41,6 +41,12 @@ RUNTIME_ERRORS = (
 )
 
 
+def stream_callback(**event) -> None:
+    """Print text as it arrives without printing the final result a second time."""
+    if text := event.get("data"):
+        print(text, end="", flush=True)
+
+
 def chat(agent: Agent) -> None:
     print("QA/Dev chatbot (no tools). Use synthetic data; cloud providers may charge per request.")
     print(HELP)
@@ -60,8 +66,11 @@ def chat(agent: Agent) -> None:
         if prompt.startswith("/"):
             print("Unknown command. " + HELP)
             continue
-        result = agent(prompt)
-        print(f"Assistant> {result}")
+        print("Assistant> ", end="", flush=True)
+        try:
+            result = agent(prompt)
+        finally:
+            print()
         if result.stop_reason != "end_turn":
             print(f"Response stopped with status: {result.stop_reason}. It may be incomplete.")
 
@@ -78,7 +87,7 @@ def main() -> int:
             model=model,
             system_prompt=SYSTEM_PROMPT,
             tools=[],
-            callback_handler=None,
+            callback_handler=stream_callback,
         )
         chat(agent)
     except (EOFError, KeyboardInterrupt):
